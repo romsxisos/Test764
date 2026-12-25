@@ -24,13 +24,43 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Descomprimir el sitio automáticamente
+        run: |
+          set -e
+          ZIP_FILE=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No se encontró ningún .zip en la raíz. Se publican los archivos tal cual."
+            mkdir -p public
+            find . -maxdepth 1 -mindepth 1 ! -name ".git" ! -name ".github" ! -name "public" \
+              -exec cp -r {} public/ \;
+          else
+            echo "Descomprimiendo: $ZIP_FILE"
+            rm -rf _unzipped public
+            mkdir -p _unzipped
+            unzip -o "$ZIP_FILE" -d _unzipped
+
+            # Si el zip trae todo dentro de una sola carpeta (ej. "site/"),
+            # usamos el contenido de esa carpeta como raíz del sitio.
+            ENTRIES=$(find _unzipped -mindepth 1 -maxdepth 1)
+            COUNT=$(echo "$ENTRIES" | wc -l)
+            if [ "$COUNT" -eq 1 ] && [ -d "$ENTRIES" ]; then
+              mv "$ENTRIES" public
+            else
+              mv _unzipped public
+            fi
+          fi
+
+          echo "Contenido que se va a publicar:"
+          ls -la public
+
       - name: Configurar Pages
         uses: actions/configure-pages@v5
 
       - name: Subir artefacto del sitio
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "public"
 
       - name: Desplegar en GitHub Pages
         id: deployment
